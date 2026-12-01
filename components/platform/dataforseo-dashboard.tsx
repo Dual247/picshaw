@@ -2,11 +2,30 @@
 import Link from 'next/link'
 import {useEffect,useRef,useState} from 'react'
 import {DataForSeoPanel,type DataForSeoTransport} from './dataforseo-panel'
+import {BuyerQuestionPanel,type BuyerQuestionTransport} from './buyer-question-panel'
 import type {PublicDataForSeoJob as DataForSeoJob} from '../../lib/platform/dataforseo-types'
+import type {PublicBuyerQuestionJob as BuyerQuestionJob} from '../../lib/platform/buyer-question-types'
 const transport:DataForSeoTransport={
   submit:input=>post('submit',input),
   read:jobId=>post('read',{jobId}),
   latest:platform=>postLatest(platform),
+}
+const buyerQuestionTransport:BuyerQuestionTransport={
+  async submit(input){const job=await postBuyerQuestion('submit',input);if(!job)throw Error('Buyer-question check unavailable');return job},
+  async read(jobId){const job=await postBuyerQuestion('read',{jobId});if(!job)throw Error('Buyer-question check unavailable');return job},
+  latest:()=>postBuyerQuestion('latest',{}),
+}
+async function postBuyerQuestion(action:'submit'|'read'|'latest',body:unknown):Promise<BuyerQuestionJob|null>{
+  const response=await fetch(`/api/platform/buyer-questions/${action}`,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const data=await response.json().catch(()=>null)
+  if(!response.ok){
+    const error=new Error('Buyer-question check unavailable') as Error&{status:number;submission?:'not_started'}
+    error.status=response.status
+    if(data?.submission==='not_started')error.submission='not_started'
+    throw error
+  }
+  if(!data||data.enabled!==true||!Object.hasOwn(data,'job'))throw Error('Buyer-question check unavailable')
+  return data.job
 }
 async function post(action:'submit'|'read',body:unknown):Promise<DataForSeoJob>{
   const response=await fetch(`/api/platform/ai-visibility/${action}`,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -51,5 +70,5 @@ export function DataForSeoDashboard(){
     // check only uses this stable lifecycle object and React setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[])
-  return <div className="space-y-5"><p role="status">{message}</p>{workspace?<DataForSeoPanel domain={workspace.domain} sessionScope={workspace.scope} transport={transport}/>:<div className="flex gap-3"><button className="portal-button secondary" disabled={busy} onClick={()=>void check()}>Check private access</button><Link className="portal-button secondary" href="/platform/sign-in">Sign in</Link><Link className="portal-button secondary" href="/platform/onboarding">Set up workspace</Link></div>}</div>
+  return <div className="space-y-5"><p role="status">{message}</p>{workspace?<><BuyerQuestionPanel domain={workspace.domain} sessionScope={workspace.scope} transport={buyerQuestionTransport}/><section className="buyer-database-section" aria-labelledby="database-research-title"><header><p className="buyer-question-eyebrow">DATABASE RESEARCH</p><h2 id="database-research-title">Explore earlier AI citations</h2><p>Search DataForSEO’s collection of recorded answers for your domain. These records complement the live buyer-question check above.</p></header><DataForSeoPanel domain={workspace.domain} sessionScope={workspace.scope} transport={transport}/></section></>:<div className="flex gap-3"><button className="portal-button secondary" disabled={busy} onClick={()=>void check()}>Check private access</button><Link className="portal-button secondary" href="/platform/sign-in">Sign in</Link><Link className="portal-button secondary" href="/platform/onboarding">Set up workspace</Link></div>}</div>
 }

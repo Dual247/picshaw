@@ -34,6 +34,8 @@ jobs:
         run: npm run check:database
       - name: Test disabled DataForSEO provider jobs and accounting without network
         run: npm run check:dataforseo
+      - name: Test buyer-question checks without external requests
+        run: npm run check:buyer-questions
       - name: Check disposable PostgreSQL harness guardrails without connecting
         run: node supabase/tests/check-dataforseo-contention-guards.mjs
   validate:
